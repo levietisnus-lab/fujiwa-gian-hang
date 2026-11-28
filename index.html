@@ -1,0 +1,844 @@
+<title>Gian Hàng Fujiwa</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  /* Layout concept: sticky brand header + filter chips, responsive product grid below,
+     full-screen pinch/scroll zoom lightbox on tap */
+  [hidden]{ display:none !important; }
+  :root{
+    --bg:#f5f7fa;
+    --surface:#ffffff;
+    --surface-2:#eef1f6;
+    --fg:#13213b;
+    --fg-muted:#5b6b85;
+    --line:#e1e6ee;
+    --accent:#163a74;
+    --accent-2:#1f9e8e;
+    --shadow: 0 1px 2px rgba(19,33,59,.06), 0 8px 24px -12px rgba(19,33,59,.18);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0b1322;
+      --surface:#121b2e;
+      --surface-2:#182540;
+      --fg:#e9edf5;
+      --fg-muted:#92a1bd;
+      --line:#223355;
+      --accent:#5fa4e8;
+      --accent-2:#3fc3ae;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0b1322;
+    --surface:#121b2e;
+    --surface-2:#182540;
+    --fg:#e9edf5;
+    --fg-muted:#92a1bd;
+    --line:#223355;
+    --accent:#5fa4e8;
+    --accent-2:#3fc3ae;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
+    color-scheme: dark;
+  }
+
+  *{box-sizing:border-box}
+  body{
+    background:var(--bg);
+    color:var(--fg);
+    font-family:'Inter',system-ui,sans-serif;
+    padding-left:max(16px, env(safe-area-inset-left,0px));
+    padding-right:max(16px, env(safe-area-inset-right,0px));
+  }
+  h1,h2,h3,.brand-name,.product-name,.chip{font-family:'Be Vietnam Pro','Inter',system-ui,sans-serif}
+  img{max-width:100%}
+
+  body::before{
+    content:"";
+    position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px);
+    z-index:30; background:var(--surface);
+  }
+
+  header.topbar{
+    position:sticky; top:env(safe-area-inset-top,0px); z-index:20;
+    margin:0 calc(-1 * max(16px, env(safe-area-inset-left,0px))) 0 calc(-1 * max(16px, env(safe-area-inset-right,0px)));
+    background:var(--surface);
+    border-bottom:1px solid var(--line);
+  }
+  .topbar-inner{
+    padding:14px max(16px, env(safe-area-inset-left,0px)) 12px max(16px, env(safe-area-inset-right,0px));
+    display:flex; flex-direction:column; gap:12px;
+  }
+  .brand-row{display:flex; align-items:center; gap:10px}
+  .brand-mark{
+    width:34px; height:34px; border-radius:9px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; font-weight:800; font-size:15px; flex:none;
+  }
+  .brand-text{display:flex; flex-direction:column; line-height:1.15}
+  .brand-name{font-weight:800; font-size:17px; letter-spacing:.2px}
+  .brand-sub{font-size:11.5px; color:var(--fg-muted)}
+
+  .chips{
+    display:flex; gap:8px; overflow-x:auto; padding-bottom:2px;
+    -ms-overflow-style:none; scrollbar-width:none;
+  }
+  .chips::-webkit-scrollbar{display:none}
+  .chip{
+    flex:none; border:1px solid var(--line); background:var(--surface-2);
+    color:var(--fg-muted); font-size:13px; font-weight:600;
+    padding:7px 14px; border-radius:999px; cursor:pointer;
+    white-space:nowrap; transition:background .15s, color .15s, border-color .15s;
+  }
+  .chip[aria-pressed="true"]{
+    background:var(--accent); border-color:var(--accent); color:#fff;
+  }
+
+  main{padding:18px 0 48px}
+  .count-row{
+    display:flex; align-items:baseline; justify-content:space-between;
+    margin-bottom:14px; color:var(--fg-muted); font-size:13px;
+  }
+  .count-row strong{color:var(--fg); font-size:15px; font-weight:700}
+
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:12px;
+  }
+  @media (min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
+  @media (min-width:860px){.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}}
+  @media (min-width:1180px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+  .card{
+    background:var(--surface); border:1px solid var(--line); border-radius:14px;
+    overflow:hidden; cursor:pointer; text-align:left; padding:0;
+    display:flex; flex-direction:column; min-width:0;
+    box-shadow:var(--shadow);
+    transition:transform .15s ease;
+  }
+  .card:hover{transform:translateY(-2px)}
+  .card:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .thumb-wrap{
+    position:relative; aspect-ratio:1/1; background:
+      radial-gradient(circle at 50% 38%, var(--surface-2), var(--surface) 72%);
+    display:flex; align-items:center; justify-content:center; overflow:hidden;
+  }
+  .thumb-wrap img{width:84%; height:84%; object-fit:contain}
+  .zoom-hint{
+    position:absolute; right:8px; bottom:8px; width:28px; height:28px; border-radius:50%;
+    background:rgba(19,33,59,.55); color:#fff; display:flex; align-items:center; justify-content:center;
+    backdrop-filter:blur(2px);
+  }
+  .zoom-hint svg{width:14px; height:14px}
+  .card-body{padding:10px 12px 12px; display:flex; flex-direction:column; gap:4px; min-width:0}
+  .product-name{
+    font-size:13.5px; font-weight:600; line-height:1.3;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .product-cat{font-size:11px; color:var(--accent-2); font-weight:600; letter-spacing:.3px; text-transform:uppercase}
+
+  .empty{
+    grid-column:1/-1; text-align:center; padding:48px 16px; color:var(--fg-muted); font-size:14px;
+  }
+
+  /* Lightbox */
+  .lightbox{
+    position:fixed; inset:0; z-index:50; background:rgba(8,13,24,.94);
+    display:flex; flex-direction:column; touch-action:none;
+  }
+  .lightbox[hidden]{display:none}
+  .lb-top{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px, env(safe-area-inset-left,0px)) 10px max(16px, env(safe-area-inset-right,0px));
+    color:#fff; flex:none;
+  }
+  .lb-title{min-width:0}
+  .lb-name{font-weight:700; font-size:14.5px; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden}
+  .lb-cat{font-size:11px; color:#9fb0cc; text-transform:uppercase; letter-spacing:.3px; font-weight:600}
+  .lb-btn{
+    flex:none; width:36px; height:36px; border-radius:50%; border:1px solid rgba(255,255,255,.25);
+    background:rgba(255,255,255,.08); color:#fff; display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+  }
+  .lb-btn svg{width:17px;height:17px}
+  .lb-stage-wrap{
+    flex:1; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center;
+  }
+  .lb-stage{
+    position:absolute; inset:0; overflow:hidden; display:flex; align-items:center; justify-content:center;
+  }
+  .lb-stage img{
+    max-width:none; max-height:none; width:auto; height:auto;
+    will-change:transform; user-select:none; -webkit-user-drag:none;
+    touch-action:none;
+  }
+  .lb-nav{
+    position:absolute; top:50%; transform:translateY(-50%); z-index:2;
+    width:42px; height:42px; border-radius:50%; border:1px solid rgba(255,255,255,.25);
+    background:rgba(8,13,24,.55); color:#fff; display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+  }
+  .lb-nav svg{width:20px;height:20px}
+  .lb-prev{left:max(10px, env(safe-area-inset-left,0px))}
+  .lb-next{right:max(10px, env(safe-area-inset-right,0px))}
+  .lb-bottom{
+    flex:none; display:flex; align-items:center; justify-content:center; gap:10px;
+    padding:10px max(16px, env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(16px, env(safe-area-inset-right,0px));
+  }
+  .lb-hint{color:#8fa0bf; font-size:11.5px; text-align:center}
+  @media (min-width:640px){ .lb-nav{width:48px;height:48px} }
+
+  /* View mode segmented toggle */
+  .lb-modes{
+    display:flex; gap:2px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18);
+    border-radius:999px; padding:2px; flex:none;
+  }
+  .lb-mode-btn{
+    border:none; background:transparent; color:#b9c4db; font-size:12px; font-weight:600;
+    padding:6px 12px; border-radius:999px; cursor:pointer; white-space:nowrap;
+  }
+  .lb-mode-btn[aria-pressed="true"]{ background:#fff; color:#0b1322; }
+
+  /* 360 spin viewer — a real WebGL-rendered bottle (Three.js): smooth
+     revolved geometry with proper neck/shoulder/body curvature, lit like a
+     product photo, not a flat box or a faceted CSS approximation. */
+  .spin-stage{
+    display:none; align-items:center; justify-content:center; position:absolute; inset:0;
+    touch-action:none; cursor:grab;
+  }
+  .spin-stage.active{display:flex}
+  .spin-stage.grabbing{cursor:grabbing}
+  #spinCanvas{ width:100%; height:100%; display:block; }
+</style>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand-row">
+      <div class="brand-mark">F</div>
+      <div class="brand-text">
+        <span class="brand-name">Gian Hàng Fujiwa</span>
+        <span class="brand-sub">Nước uống &amp; chăm sóc sức khỏe — Tinh hoa từ Nhật Bản</span>
+      </div>
+    </div>
+    <div class="chips" id="chips" role="tablist" aria-label="Lọc theo danh mục"></div>
+  </div>
+</header>
+
+<main>
+  <div class="count-row">
+    <span><strong id="countNum">0</strong> sản phẩm</span>
+    <span id="catLabel">Tất cả danh mục</span>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<div class="lightbox" id="lightbox" hidden>
+  <div class="lb-top">
+    <div class="lb-title">
+      <div class="lb-name" id="lbName"></div>
+      <div class="lb-cat" id="lbCat"></div>
+    </div>
+    <div class="lb-modes" id="lbModes" role="tablist" aria-label="Chế độ xem">
+      <button class="lb-mode-btn" id="modeZoom" type="button" aria-pressed="true">Phóng to</button>
+      <button class="lb-mode-btn" id="modeSpin" type="button" aria-pressed="false">Xoay 360°</button>
+    </div>
+    <button class="lb-btn" id="lbClose" aria-label="Đóng" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="lb-stage-wrap" id="lbStageWrap">
+    <div class="lb-stage" id="lbStage">
+      <img id="lbImg" src="" alt="" draggable="false">
+    </div>
+    <div class="spin-stage" id="spinStage">
+      <canvas id="spinCanvas"></canvas>
+    </div>
+    <button class="lb-nav lb-prev" id="lbPrev" aria-label="Sản phẩm trước" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+    </button>
+    <button class="lb-nav lb-next" id="lbNext" aria-label="Sản phẩm tiếp theo" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+  </div>
+  <div class="lb-bottom" id="zoomControls">
+    <button class="lb-btn" id="lbOut" aria-label="Thu nhỏ" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>
+    </button>
+    <button class="lb-btn" id="lbReset" aria-label="Về kích thước gốc" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg>
+    </button>
+    <button class="lb-btn" id="lbIn" aria-label="Phóng to" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+  <div class="lb-bottom" id="spinControls" hidden>
+    <button class="lb-btn" id="spinBack" aria-label="Xem mặt sau" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6.7"/><path d="M3 18v-5h5"/></svg>
+    </button>
+    <button class="lb-btn" id="spinReset" aria-label="Về mặt trước" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg>
+    </button>
+    <button class="lb-btn" id="spinTop" aria-label="Xem từ trên xuống" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    </button>
+  </div>
+  <div class="lb-hint" id="lbHint">Chạm đúp hoặc chụm hai ngón để phóng to — kéo để xem chi tiết</div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var CATS = {
+    water:{label:"Nước uống"},
+    saline:{label:"Nước muối"},
+    spray:{label:"Xịt chăm sóc"},
+    supplement:{label:"TPCN"},
+    other:{label:"Khác"}
+  };
+
+  var PRODUCTS = [
+    {slug:"fujiful", name:"Fujiful", cat:"water"},
+    {slug:"ion-1-25", name:"Nước Ion Kiềm Fujiwa 1.25L", cat:"water"},
+    {slug:"ion-300", name:"Nước Ion Kiềm Fujiwa 300ml", cat:"water"},
+    {slug:"ion-450", name:"Nước Ion Kiềm Fujiwa 450ml", cat:"water"},
+    {slug:"ion-680", name:"Nước Ion Kiềm Fujiwa 680ml", cat:"water"},
+    {slug:"ion-6l", name:"Nước Ion Kiềm Fujiwa 6L", cat:"water"},
+    {slug:"thanh-khie-t-1-25l", name:"Nước Thanh Khiết Fujiwa 1.25L", cat:"water"},
+    {slug:"thanh-khie-t-680", name:"Nước Thanh Khiết Fujiwa 680ml", cat:"water"},
+    {slug:"thanh-khie-t-6l", name:"Nước Thanh Khiết Fujiwa 6L", cat:"water"},
+    {slug:"ph8-300", name:"Nước Fujiwa pH8 300ml", cat:"water"},
+    {slug:"ph8-450", name:"Nước Fujiwa pH8 450ml", cat:"water"},
+    {slug:"speed-300", name:"Fujiwa Speed 300ml", cat:"water"},
+    {slug:"speed-450", name:"Fujiwa Speed 450ml", cat:"water"},
+    {slug:"speed-lon", name:"Fujiwa Speed (lon)", cat:"water"},
+    {slug:"hydrogen-lon", name:"Nước Hydrogen Fujiwa (lon)", cat:"water"},
+    {slug:"hydrogen-tu-i", name:"Nước Hydrogen Fujiwa (túi)", cat:"water"},
+    {slug:"fujikey", name:"Fujikey", cat:"water"},
+    {slug:"fujion", name:"Fujion", cat:"water"},
+    {slug:"nu-o-c-muo-i-canh-du-o-ng", name:"Nước Muối Fujiwa Cánh Dương", cat:"saline"},
+    {slug:"nu-o-c-muo-i-va-ng", name:"Nước Muối Fujiwa (nắp vàng)", cat:"saline"},
+    {slug:"nu-o-c-muo-i-va-ng-300", name:"Nước Muối Fujiwa 300ml (nắp vàng)", cat:"saline"},
+    {slug:"nu-o-c-muo-i-xanh-la", name:"Nước Muối Fujiwa (nắp xanh lá)", cat:"saline"},
+    {slug:"nu-o-c-muo-i-xanh-la-300", name:"Nước Muối Fujiwa 300ml (nắp xanh lá)", cat:"saline"},
+    {slug:"xi-t-mie-ng", name:"Xịt Miệng Fujiwa", cat:"spray"},
+    {slug:"xi-t-mu-i-ho-ng", name:"Xịt Mũi Fujiwa (hồng)", cat:"spray"},
+    {slug:"xi-t-mu-i-va-ng", name:"Xịt Mũi Fujiwa (vàng)", cat:"spray"},
+    {slug:"xi-t-mu-i-xanh", name:"Xịt Mũi Fujiwa (xanh)", cat:"spray"},
+    {slug:"canxi", name:"Fujiwa Canxi", cat:"supplement"},
+    {slug:"collagen", name:"Fujiwa Collagen", cat:"supplement"},
+    {slug:"nha-n-sa-m", name:"Fujiwa Nhân Sâm", cat:"supplement"},
+    {slug:"kha-n-gia-y", name:"Khăn Giấy Fujiwa", cat:"other"}
+  ];
+
+  /* Cap / body colors sampled from each product's own photo, used to shade the
+     3D viewer's top / bottom / side faces so they match the real bottle. */
+  var COLORS = {
+    "fujiful": {cap:"#f3f4f4", capDark:"#bdbebe", side:"#98bb89", sideDark:"#77926b"},
+    "ion-1-25": {cap:"#f5f5f6", capDark:"#bfbfbf", side:"#dbddde", sideDark:"#acadae"},
+    "ion-300": {cap:"#f4f5f7", capDark:"#bebfc0", side:"#dde0e1", sideDark:"#adafb0"},
+    "ion-450": {cap:"#fdfdfd", capDark:"#c5c5c5", side:"#e5e6e6", sideDark:"#b3b4b4"},
+    "ion-680": {cap:"#ecf8f8", capDark:"#b8c1c1", side:"#e6e7e7", sideDark:"#b4b5b5"},
+    "ion-6l": {cap:"#e4f0f3", capDark:"#b1bbbd", side:"#acc3c9", sideDark:"#87999d"},
+    "thanh-khie-t-1-25l": {cap:"#c3e6e9", capDark:"#98b3b5", side:"#e0dfe1", sideDark:"#afaeb0"},
+    "thanh-khie-t-680": {cap:"#a3dee4", capDark:"#7fadb1", side:"#dfdfe0", sideDark:"#aeaeaf"},
+    "thanh-khie-t-6l": {cap:"#bde8f0", capDark:"#93b4bb", side:"#ced9da", sideDark:"#a1a9aa"},
+    "ph8-300": {cap:"#fdfdfd", capDark:"#c5c5c5", side:"#e2e2e3", sideDark:"#b1b1b1"},
+    "ph8-450": {cap:"#ededef", capDark:"#b8b8ba", side:"#e2e2e2", sideDark:"#b1b1b1"},
+    "speed-300": {cap:"#aeaeae", capDark:"#878787", side:"#e3e3e3", sideDark:"#b1b1b1"},
+    "speed-450": {cap:"#c3c3c3", capDark:"#989898", side:"#e6e6e6", sideDark:"#b4b4b4"},
+    "speed-lon": {cap:"#f4f5f5", capDark:"#bebfbf", side:"#a9a7a9", sideDark:"#848384"},
+    "hydrogen-lon": {cap:"#f2f2f2", capDark:"#bcbcbc", side:"#afced7", sideDark:"#89a1a8"},
+    "hydrogen-tu-i": {cap:"#f2f3f3", capDark:"#bcbdbd", side:"#a5b8bf", sideDark:"#819095"},
+    "fujikey": {cap:"#f6f7f8", capDark:"#bfc0c1", side:"#dad5b8", sideDark:"#aba790"},
+    "fujion": {cap:"#fafafa", capDark:"#c3c3c3", side:"#e2e3e4", sideDark:"#b1b1b2"},
+    "nu-o-c-muo-i-canh-du-o-ng": {cap:"#f2f3f4", capDark:"#bcbdbe", side:"#d0dcde", sideDark:"#a3acae"},
+    "nu-o-c-muo-i-va-ng": {cap:"#f1f1f3", capDark:"#bbbbbd", side:"#e1dcd3", sideDark:"#b0aca5"},
+    "nu-o-c-muo-i-va-ng-300": {cap:"#ededee", capDark:"#b8b8b9", side:"#e2dcd2", sideDark:"#b1aca4"},
+    "nu-o-c-muo-i-xanh-la": {cap:"#f4f4f5", capDark:"#bebebf", side:"#cecfd5", sideDark:"#a1a2a7"},
+    "nu-o-c-muo-i-xanh-la-300": {cap:"#f0f0f3", capDark:"#bbbbbd", side:"#d5d7de", sideDark:"#a7a8ae"},
+    "xi-t-mie-ng": {cap:"#fcfcfc", capDark:"#c4c4c4", side:"#cfb757", sideDark:"#a28f44"},
+    "xi-t-mu-i-ho-ng": {cap:"#ede8ec", capDark:"#b8b4b8", side:"#cfbecc", sideDark:"#a2959f"},
+    "xi-t-mu-i-va-ng": {cap:"#eff1f1", capDark:"#babbbb", side:"#d2ccb8", sideDark:"#a49f90"},
+    "xi-t-mu-i-xanh": {cap:"#f0f2f2", capDark:"#bbbcbc", side:"#b7c1c0", sideDark:"#8f9796"},
+    "canxi": {cap:"#f2f2f2", capDark:"#bcbcbc", side:"#d49d2e", sideDark:"#a67b24"},
+    "collagen": {cap:"#f3f3f3", capDark:"#bdbdbd", side:"#cfccd5", sideDark:"#a29fa7"},
+    "nha-n-sa-m": {cap:"#f4f5f5", capDark:"#bebfbf", side:"#b0b0af", sideDark:"#8a8a89"},
+    "kha-n-gia-y": {cap:"#ffffff", capDark:"#c6c6c6", side:"#d1dbdc", sideDark:"#a4acac"}
+  };
+
+  /* The 3D spin viewer is a screw-cap round bottle mesh. Only products that
+     are actually shaped like that get the "Xoay 360°" option — spouted
+     pouches (Canxi/Collagen/Nhân sâm), cans, flat pouches, the tissue box
+     and the pump-spray bottles all look wrong on a tall bottle mesh, so they
+     keep the flat zoom view only until they get their own shape. */
+  var SPIN_ELIGIBLE = {
+    "ion-1-25":1, "ion-300":1, "ion-450":1, "ion-680":1, "ion-6l":1,
+    "thanh-khie-t-1-25l":1, "thanh-khie-t-680":1, "thanh-khie-t-6l":1,
+    "ph8-300":1, "ph8-450":1,
+    "speed-300":1, "speed-450":1,
+    "nu-o-c-muo-i-canh-du-o-ng":1, "nu-o-c-muo-i-va-ng":1, "nu-o-c-muo-i-va-ng-300":1,
+    "nu-o-c-muo-i-xanh-la":1, "nu-o-c-muo-i-xanh-la-300":1,
+    "fujikey":1, "fujion":1
+  };
+
+  function thumbSrc(p){ return "thumbs/" + p.slug + ".jpg"; }
+  function fullSrc(p){ return "full/" + p.slug + ".jpg"; }
+
+  var grid = document.getElementById("grid");
+  var chipsEl = document.getElementById("chips");
+  var countNum = document.getElementById("countNum");
+  var catLabel = document.getElementById("catLabel");
+
+  var activeCat = "all";
+  var filtered = PRODUCTS.slice();
+  var lbIndex = -1;
+
+  function buildChips(){
+    var chips = [{key:"all", label:"Tất cả"}];
+    Object.keys(CATS).forEach(function(k){ chips.push({key:k, label:CATS[k].label}); });
+    chipsEl.innerHTML = "";
+    chips.forEach(function(c){
+      var btn = document.createElement("button");
+      btn.className = "chip";
+      btn.type = "button";
+      btn.textContent = c.label;
+      btn.setAttribute("aria-pressed", String(c.key === activeCat));
+      btn.addEventListener("click", function(){
+        activeCat = c.key;
+        render();
+      });
+      chipsEl.appendChild(btn);
+    });
+  }
+
+  function render(){
+    buildChips();
+    filtered = activeCat === "all" ? PRODUCTS.slice() : PRODUCTS.filter(function(p){ return p.cat === activeCat; });
+    countNum.textContent = filtered.length;
+    catLabel.textContent = activeCat === "all" ? "Tất cả danh mục" : CATS[activeCat].label;
+
+    grid.innerHTML = "";
+    if(!filtered.length){
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = "Không có sản phẩm trong danh mục này.";
+      grid.appendChild(empty);
+      return;
+    }
+    filtered.forEach(function(p, i){
+      var card = document.createElement("button");
+      card.type = "button";
+      card.className = "card";
+      card.innerHTML =
+        '<div class="thumb-wrap">' +
+          '<img src="' + thumbSrc(p) + '" alt="' + p.name + '" loading="lazy">' +
+          '<span class="zoom-hint" aria-hidden="true">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35M11 8v6M8 11h6" stroke-linecap="round"/></svg>' +
+          '</span>' +
+        '</div>' +
+        '<div class="card-body">' +
+          '<div class="product-name">' + p.name + '</div>' +
+          '<div class="product-cat">' + CATS[p.cat].label + '</div>' +
+        '</div>';
+      card.addEventListener("click", function(){ openLightbox(i); });
+      grid.appendChild(card);
+    });
+  }
+
+  /* ---------- Lightbox with pinch / wheel / drag zoom ---------- */
+  var lb = document.getElementById("lightbox");
+  var lbImg = document.getElementById("lbImg");
+  var lbStage = document.getElementById("lbStage");
+  var lbName = document.getElementById("lbName");
+  var lbCat = document.getElementById("lbCat");
+
+  var scale = 1, tx = 0, ty = 0, minScale = 1, maxScale = 4;
+  var pointers = new Map();
+  var pinchStartDist = 0, pinchStartScale = 1;
+  var dragging = false, dragStart = {x:0,y:0}, dragOrigin = {x:0,y:0};
+  var lastTap = 0;
+
+  function applyTransform(){
+    lbImg.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")";
+  }
+  function clampPan(){
+    var maxX = (lbImg.clientWidth * scale - lbImg.clientWidth) / 2 + 400;
+    var maxY = (lbImg.clientHeight * scale - lbImg.clientHeight) / 2 + 400;
+    tx = Math.max(-maxX, Math.min(maxX, tx));
+    ty = Math.max(-maxY, Math.min(maxY, ty));
+  }
+  function setScale(ns, cx, cy){
+    ns = Math.max(minScale, Math.min(maxScale, ns));
+    if(cx !== undefined){
+      var rect = lbStage.getBoundingClientRect();
+      var ox = cx - rect.left - rect.width/2 - tx;
+      var oy = cy - rect.top - rect.height/2 - ty;
+      var ratio = ns / scale;
+      tx -= ox * (ratio - 1);
+      ty -= oy * (ratio - 1);
+    }
+    scale = ns;
+    if(scale <= 1.001){ scale = 1; tx = 0; ty = 0; }
+    clampPan();
+    applyTransform();
+  }
+  function resetZoom(){ scale = 1; tx = 0; ty = 0; applyTransform(); }
+
+  function openLightbox(i){
+    lbIndex = i;
+    var p = filtered[i];
+    lbImg.src = fullSrc(p);
+    lbImg.alt = p.name;
+    lbName.textContent = p.name;
+    lbCat.textContent = CATS[p.cat].label;
+    resetZoom();
+
+    var canSpin = !!SPIN_ELIGIBLE[p.slug];
+    document.getElementById("lbModes").hidden = !canSpin;
+    if(canSpin){ setSpinProduct(p); }
+    if(mode === "spin" && !canSpin){ setMode("zoom"); }
+
+    lb.hidden = false;
+    document.body.style.overflow = "hidden";
+  }
+  function closeLightbox(){
+    lb.hidden = true;
+    document.body.style.overflow = "";
+    stopAutoSpin();
+  }
+  function go(delta){
+    if(!filtered.length) return;
+    var n = filtered.length;
+    openLightbox(((lbIndex + delta) % n + n) % n);
+  }
+
+  document.getElementById("lbClose").addEventListener("click", closeLightbox);
+  document.getElementById("lbPrev").addEventListener("click", function(e){ e.stopPropagation(); go(-1); });
+  document.getElementById("lbNext").addEventListener("click", function(e){ e.stopPropagation(); go(1); });
+  document.getElementById("lbIn").addEventListener("click", function(){ setScale(scale + 0.6); });
+  document.getElementById("lbOut").addEventListener("click", function(){ setScale(scale - 0.6); });
+  document.getElementById("lbReset").addEventListener("click", resetZoom);
+
+  lb.addEventListener("click", function(e){
+    if(e.target === lb){ closeLightbox(); }
+  });
+
+  document.addEventListener("keydown", function(e){
+    if(lb.hidden) return;
+    if(e.key === "Escape") closeLightbox();
+    else if(e.key === "ArrowLeft") go(-1);
+    else if(e.key === "ArrowRight") go(1);
+    else if(e.key === "+" || e.key === "=") setScale(scale + 0.5);
+    else if(e.key === "-") setScale(scale - 0.5);
+  });
+
+  lbStage.addEventListener("wheel", function(e){
+    e.preventDefault();
+    var delta = -e.deltaY * 0.0025;
+    setScale(scale + delta * scale, e.clientX, e.clientY);
+  }, {passive:false});
+
+  function dist(p1, p2){
+    return Math.hypot(p1.clientX - p2.clientX, p1.clientY - p2.clientY);
+  }
+  function midpoint(p1, p2){
+    return {x:(p1.clientX + p2.clientX)/2, y:(p1.clientY + p2.clientY)/2};
+  }
+
+  lbStage.addEventListener("pointerdown", function(e){
+    lbStage.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, e);
+    if(pointers.size === 1){
+      dragging = true;
+      dragStart = {x:e.clientX, y:e.clientY};
+      dragOrigin = {x:tx, y:ty};
+
+      var now = Date.now();
+      if(now - lastTap < 320){
+        if(scale > 1){ resetZoom(); } else { setScale(2.4, e.clientX, e.clientY); }
+      }
+      lastTap = now;
+    } else if(pointers.size === 2){
+      dragging = false;
+      var pts = Array.from(pointers.values());
+      pinchStartDist = dist(pts[0], pts[1]);
+      pinchStartScale = scale;
+    }
+  });
+
+  lbStage.addEventListener("pointermove", function(e){
+    if(!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, e);
+
+    if(pointers.size === 2){
+      var pts = Array.from(pointers.values());
+      var d = dist(pts[0], pts[1]);
+      var mid = midpoint(pts[0], pts[1]);
+      if(pinchStartDist > 0){
+        var ns = pinchStartScale * (d / pinchStartDist);
+        setScale(ns, mid.x, mid.y);
+      }
+    } else if(dragging && scale > 1){
+      tx = dragOrigin.x + (e.clientX - dragStart.x);
+      ty = dragOrigin.y + (e.clientY - dragStart.y);
+      clampPan();
+      applyTransform();
+    }
+  });
+
+  function endPointer(e){
+    pointers.delete(e.pointerId);
+    if(pointers.size < 2){ pinchStartDist = 0; }
+    if(pointers.size === 0){ dragging = false; }
+  }
+  lbStage.addEventListener("pointerup", endPointer);
+  lbStage.addEventListener("pointercancel", endPointer);
+  lbStage.addEventListener("pointerleave", endPointer);
+
+  /* ---------- 360° spin viewer ----------
+     A real WebGL bottle (Three.js r128): a THREE.LatheGeometry revolved from
+     a realistic PET-bottle profile (28mm-neck proportions — base, straight
+     body, shoulder taper, neck, lip), lit with a 3-point studio setup. The
+     arc facing the camera is textured with the real product photo; the rest
+     of the wrap is the bottle's own body color sampled from that same photo.
+     There is no fabricated back-label content — the back is plain plastic. */
+  var spinStage = document.getElementById("spinStage");
+  var spinCanvas = document.getElementById("spinCanvas");
+  var modeZoomBtn = document.getElementById("modeZoom");
+  var modeSpinBtn = document.getElementById("modeSpin");
+  var zoomControls = document.getElementById("zoomControls");
+  var spinControls = document.getElementById("spinControls");
+  var lbHint = document.getElementById("lbHint");
+
+  var mode = "zoom";
+  var rotX = -8, rotY = 185; // degrees; 185 faces the textured arc toward camera (empirical)
+  var spinDragging = false, spinDragStart = {x:0,y:0}, spinRotStart = {x:0,y:0};
+  var rafId = null;
+
+  var three = null; // lazy-built THREE scene, created on first spin view
+
+  function hexToThree(hex){ return new THREE.Color(hex); }
+
+  function buildBottleProfile(){
+    // Proportions loosely follow a common 500ml-1L still-water PET bottle
+    // with a 28mm neck finish: slender straight body, short shoulder taper,
+    // narrow neck, flared lip — see neck-finish references consulted for
+    // this build (28mm PCO1881/BPF family is the standard for still water).
+    var pts = [
+      [0.1, 0], [27, 1.5], [30, 6],
+      [30, 94], [29.5, 100],
+      [23, 108], [15, 115], [10.2, 120.5],
+      [9.6, 121], [9.6, 138],
+      [10.6, 140], [10.6, 141]
+    ];
+    return pts.map(function(p){ return new THREE.Vector2(p[0], p[1]); });
+  }
+  var BOTTLE_PROFILE = buildBottleProfile();
+  var BOTTLE_TOP = 141; // neck rim height
+  var BOTTLE_TOTAL_H = 158; // including cap, for camera framing
+
+  function buildBottleTexture(photoImg, colors){
+    var W = 2048, H = 1024;
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+
+    var grad = ctx.createLinearGradient(0, 0, W, 0);
+    grad.addColorStop(0, colors.sideDark);
+    grad.addColorStop(0.18, colors.side);
+    grad.addColorStop(0.5, colors.side);
+    grad.addColorStop(0.82, colors.side);
+    grad.addColorStop(1, colors.sideDark);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    if(photoImg){
+      var bandX0 = W * 0.30, bandX1 = W * 0.70, bandW = bandX1 - bandX0;
+      var bandY0 = H * 0.06, bandY1 = H * 0.86, bandH = bandY1 - bandY0;
+      var scale = Math.min(bandW / photoImg.width, bandH / photoImg.height);
+      var dw = photoImg.width * scale, dh = photoImg.height * scale;
+      var dx = bandX0 + (bandW - dw) / 2, dy = bandY0 + (bandH - dh) / 2;
+      ctx.drawImage(photoImg, dx, dy, dw, dh);
+    }
+    return cv;
+  }
+
+  var imgCache = {};
+  function loadPhoto(url, cb){
+    if(imgCache[url]){ cb(imgCache[url]); return; }
+    var im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = function(){ imgCache[url] = im; cb(im); };
+    im.onerror = function(){ cb(null); };
+    im.src = url;
+  }
+
+  function ensureScene(){
+    if(three) return three;
+    var renderer = new THREE.WebGLRenderer({canvas: spinCanvas, antialias:true, alpha:true, preserveDrawingBuffer:false});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(30, 1, 1, 3000);
+    camera.position.set(0, 0, 390);
+    camera.lookAt(0, 0, 0);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.62));
+    var key = new THREE.DirectionalLight(0xffffff, 1.05);
+    key.position.set(140, 220, 260);
+    scene.add(key);
+    var fill = new THREE.DirectionalLight(0xcfe0ff, 0.38);
+    fill.position.set(-200, 80, 120);
+    scene.add(fill);
+    var rim = new THREE.DirectionalLight(0xffffff, 0.55);
+    rim.position.set(-40, 180, -260);
+    scene.add(rim);
+
+    var group = new THREE.Group();
+    scene.add(group);
+
+    var bottleGeo = new THREE.LatheGeometry(BOTTLE_PROFILE, 64);
+    var bottleMat = new THREE.MeshPhysicalMaterial({
+      roughness: 0.32, metalness: 0.02, clearcoat: 0.55, clearcoatRoughness: 0.22
+    });
+    var bottleMesh = new THREE.Mesh(bottleGeo, bottleMat);
+    group.add(bottleMesh);
+
+    var capMat = new THREE.MeshStandardMaterial({roughness: 0.38, metalness: 0.08});
+    var capGeo = new THREE.CylinderGeometry(11.2, 10.8, 15, 40);
+    var capMesh = new THREE.Mesh(capGeo, capMat);
+    capMesh.position.y = BOTTLE_TOP + 7.5;
+    group.add(capMesh);
+    var ringGeo = new THREE.TorusGeometry(10.9, 0.9, 10, 40);
+    var ringMesh = new THREE.Mesh(ringGeo, capMat);
+    ringMesh.rotation.x = Math.PI / 2;
+    ringMesh.position.y = BOTTLE_TOP + 1;
+    group.add(ringMesh);
+
+    group.position.y = -BOTTLE_TOTAL_H * 0.5; // pivot rotation around the bottle's vertical center
+
+    three = {renderer:renderer, scene:scene, camera:camera, group:group, bottleMesh:bottleMesh, bottleMat:bottleMat, capMat:capMat};
+    return three;
+  }
+
+  function resizeSpin(){
+    if(!three) return;
+    var w = spinStage.clientWidth, h = spinStage.clientHeight;
+    if(w < 2 || h < 2) return;
+    three.renderer.setSize(w, h, false);
+    three.camera.aspect = w / h;
+    three.camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resizeSpin);
+
+  function applySpinTransform(){
+    if(!three) return;
+    three.group.rotation.y = THREE.MathUtils.degToRad(rotY);
+    three.group.rotation.x = THREE.MathUtils.degToRad(rotX);
+  }
+
+  function renderSpinFrame(){
+    if(!three) return;
+    three.renderer.render(three.scene, three.camera);
+  }
+
+  function stopAutoSpin(){
+    if(rafId){ cancelAnimationFrame(rafId); rafId = null; }
+  }
+  function startAutoSpin(){
+    stopAutoSpin();
+    var last = performance.now();
+    function step(now){
+      var dt = (now - last) / 1000; last = now;
+      if(!spinDragging){ rotY += dt * 14; applySpinTransform(); }
+      renderSpinFrame();
+      rafId = requestAnimationFrame(step);
+    }
+    rafId = requestAnimationFrame(step);
+  }
+
+  function setSpinProduct(p){
+    var c = COLORS[p.slug] || {cap:"#eee", capDark:"#bbb", side:"#ddd", sideDark:"#aaa"};
+    var t = ensureScene();
+    t.capMat.color = hexToThree(c.cap);
+    loadPhoto(fullSrc(p), function(img){
+      var cv = buildBottleTexture(img, c);
+      var tex = new THREE.CanvasTexture(cv);
+      tex.encoding = THREE.sRGBEncoding;
+      tex.anisotropy = 4;
+      if(t.bottleMat.map){ t.bottleMat.map.dispose(); }
+      t.bottleMat.map = tex;
+      t.bottleMat.needsUpdate = true;
+      if(mode === 'spin') renderSpinFrame();
+    });
+  }
+
+  function setMode(next){
+    mode = next;
+    var spinning = mode === "spin";
+    modeZoomBtn.setAttribute("aria-pressed", String(!spinning));
+    modeSpinBtn.setAttribute("aria-pressed", String(spinning));
+    lbStage.style.display = spinning ? "none" : "flex";
+    spinStage.classList.toggle("active", spinning);
+    zoomControls.hidden = spinning;
+    spinControls.hidden = !spinning;
+    lbHint.textContent = spinning
+      ? "Kéo để xoay sản phẩm vòng quanh — thả tay sẽ tự xoay tiếp"
+      : "Chạm đúp hoặc chụm hai ngón để phóng to — kéo để xem chi tiết";
+    if(spinning){
+      ensureScene();
+      resizeSpin();
+      applySpinTransform();
+      renderSpinFrame();
+      startAutoSpin();
+    } else {
+      stopAutoSpin();
+    }
+  }
+  modeZoomBtn.addEventListener("click", function(){ setMode("zoom"); });
+  modeSpinBtn.addEventListener("click", function(){ setMode("spin"); });
+
+  document.getElementById("spinBack").addEventListener("click", function(){ rotY = 5; rotX = -8; applySpinTransform(); renderSpinFrame(); });
+  document.getElementById("spinReset").addEventListener("click", function(){ rotY = 185; rotX = -8; applySpinTransform(); renderSpinFrame(); });
+  document.getElementById("spinTop").addEventListener("click", function(){ rotX = 70; applySpinTransform(); renderSpinFrame(); });
+
+  var spinLastTap = 0;
+  spinStage.addEventListener("pointerdown", function(e){
+    spinStage.setPointerCapture(e.pointerId);
+    spinDragging = true;
+    spinStage.classList.add("grabbing");
+    spinDragStart = {x:e.clientX, y:e.clientY};
+    spinRotStart = {x:rotX, y:rotY};
+    var now = Date.now();
+    if(now - spinLastTap < 320){
+      var n = (((rotY % 360) + 360) % 360);
+      rotY = Math.abs(n - 185) < 90 ? 5 : 185;
+      applySpinTransform();
+      renderSpinFrame();
+    }
+    spinLastTap = now;
+  });
+  spinStage.addEventListener("pointermove", function(e){
+    if(!spinDragging) return;
+    rotY = spinRotStart.y + (e.clientX - spinDragStart.x) * 0.6;
+    rotX = Math.max(-60, Math.min(80, spinRotStart.x + (e.clientY - spinDragStart.y) * 0.4));
+    applySpinTransform();
+    renderSpinFrame();
+  });
+  function endSpinDrag(){ spinDragging = false; spinStage.classList.remove("grabbing"); }
+  spinStage.addEventListener("pointerup", endSpinDrag);
+  spinStage.addEventListener("pointercancel", endSpinDrag);
+  spinStage.addEventListener("pointerleave", endSpinDrag);
+
+  render();
+})();
+</script>
